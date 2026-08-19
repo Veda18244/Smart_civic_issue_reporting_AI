@@ -1,0 +1,112 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  CITIZEN
+  ADMIN
+}
+
+enum Severity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum Status {
+  PENDING
+  UNDER_REVIEW
+  IN_PROGRESS
+  RESOLVED
+  INVALID
+}
+
+enum VoteType {
+  UPVOTE
+  INVALID
+}
+
+model User {
+  id           String    @id // Firebase Auth UID
+  email        String    @unique
+  fullName     String
+  avatarUrl    String?
+  role         Role      @default(CITIZEN)
+  points       Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  reports      Report[]
+  votes        Vote[]
+  comments     Comment[]
+}
+
+model Report {
+  id                String           @id @default(uuid())
+  userId            String
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title             String
+  description       String
+  category          String
+  severity          Severity         @default(MEDIUM)
+  status            Status           @default(PENDING)
+  latitude          Float
+  longitude         Float
+  imageUrl          String           // Firebase Storage image URL (before)
+  resolvedImageUrl  String?          // Firebase Storage image URL (after)
+  wardId            String
+  ward              Ward             @relation(fields: [wardId], references: [id])
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  votes             Vote[]
+  comments          Comment[]
+  statusHistory     StatusTimeline[]
+}
+
+model StatusTimeline {
+  id         String   @id @default(uuid())
+  reportId   String
+  report     Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  status     Status
+  notes      String?
+  createdAt  DateTime @default(now())
+}
+
+model Vote {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reportId  String
+  report    Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  type      VoteType
+  createdAt DateTime @default(now())
+
+  @@unique([userId, reportId])
+}
+
+model Comment {
+  id        String    @id @default(uuid())
+  reportId  String
+  report    Report    @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   String
+  parentId  String?
+  parent    Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[] @relation("CommentReplies")
+  createdAt DateTime  @default(now())
+}
+
+model Ward {
+  id                    String   @id @default(uuid())
+  name                  String
+  constituency          String
+  mlaName               String
+  councillorName        String
+  responsibleDepartment String
+  reports               Report[]
+}
